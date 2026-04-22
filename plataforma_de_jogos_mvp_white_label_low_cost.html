@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PlayHub Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://sdk.mercadopago.com/js/v2"></script>
+</head>
+<body class="bg-gray-900 text-white">
+
+<header class="p-4 flex justify-between items-center bg-gray-800">
+  <h1 class="text-2xl font-bold">🎮 PlayHub Pro</h1>
+  <div>
+    <span id="userName" class="mr-4"></span>
+    <span id="balance" class="mr-4 text-green-400"></span>
+    <button id="loginBtn" class="bg-blue-500 px-4 py-2 rounded">Login</button>
+    <button id="logoutBtn" class="bg-red-500 px-4 py-2 rounded ml-2">Sair</button>
+  </div>
+</header>
+
+<section class="p-6">
+  <h2 class="text-xl font-bold">💳 Comprar Moedas (PIX real)</h2>
+  <div id="wallet_container"></div>
+</section>
+
+<section class="p-6">
+  <h2 class="text-xl font-bold">🏆 Ranking</h2>
+  <ul id="ranking" class="bg-gray-800 p-4 rounded"></ul>
+</section>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// 🔥 CONFIG FIREBASE
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY",
+  authDomain: "SEU_DOMINIO.firebaseapp.com",
+  projectId: "SEU_PROJECT_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+let currentUser = null;
+let coins = 0;
+
+const userNameEl = document.getElementById("userName");
+const balanceEl = document.getElementById("balance");
+const rankingEl = document.getElementById("ranking");
+
+// LOGIN
+loginBtn.onclick = () => signInWithPopup(auth, provider);
+logoutBtn.onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    currentUser = user;
+    userNameEl.innerText = user.displayName;
+    await loadUser();
+    loadRanking();
+  }
+});
+
+async function loadUser() {
+  const ref = doc(db, "players", currentUser.uid);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    coins = snap.data().coins || 0;
+  }
+  updateUI();
+}
+
+function updateUI() {
+  balanceEl.innerText = `💰 ${coins}`;
+}
+
+async function saveUser() {
+  await setDoc(doc(db, "players", currentUser.uid), {
+    name: currentUser.displayName,
+    coins
+  });
+  updateUI();
+}
+
+// 💳 MERCADO PAGO (PIX REAL)
+const mp = new MercadoPago("SUA_PUBLIC_KEY");
+
+async function createPreference() {
+  // ⚠️ ISSO DEVERIA SER FEITO NO BACKEND (Node.js)
+  return {
+    id: "TEST-1234" // simulação até você criar backend
+  };
+}
+
+async function initCheckout() {
+  const preference = await createPreference();
+
+  mp.bricks().create("wallet", "wallet_container", {
+    initialization: {
+      preferenceId: preference.id,
+    }
+  });
+}
+
+initCheckout();
+
+async function loadRanking() {
+  rankingEl.innerHTML = "";
+  const snap = await getDocs(collection(db, "players"));
+  let list = [];
+  snap.forEach(d => list.push(d.data()));
+  list.forEach(p=>{
+    const li = document.createElement("li");
+    li.textContent = `${p.name} - 💰 ${p.coins}`;
+    rankingEl.appendChild(li);
+  });
+}
+
+// TESTES
+console.assert(typeof initCheckout === 'function');
+</script>
+
+</body>
+</html>
